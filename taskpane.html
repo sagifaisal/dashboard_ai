@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DashboardAI</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<style>
+  :root {
+    --bg: #F7F9FC;
+    --surface: #FFFFFF;
+    --surface-alt: #EFF3FA;
+    --border: #D8E0ED;
+    --accent: #1A56DB;
+    --accent-hover: #1344B8;
+    --accent-soft: #E8EFFE;
+    --success: #0B7D3E;
+    --success-bg: #EDFBF3;
+    --error: #C0392B;
+    --error-bg: #FEF0EF;
+    --text: #111827;
+    --text-secondary: #4B5563;
+    --text-muted: #9CA3AF;
+    --header-bg: #1C2B4A;
+    --radius: 8px;
+    --mono: "Cascadia Code", Consolas, "SF Mono", monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: "Segoe UI", -apple-system, sans-serif; font-size: 13px; color: var(--text); background: var(--bg); }
+  #app { display: flex; flex-direction: column; height: 100vh; }
+
+  header { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--header-bg); color: #fff; flex-shrink: 0; }
+  header .logo { font-size: 18px; color: #60A5FA; }
+  header h1 { font-size: 14px; font-weight: 600; flex: 1; }
+  .spinner { width: 13px; height: 13px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; display: none; }
+  .spinner.active { display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .range-badge { display: none; align-items: center; gap: 6px; padding: 5px 12px; background: var(--accent-soft); border-bottom: 1px solid var(--border); font-size: 12px; color: var(--accent); }
+  .range-badge.show { display: flex; }
+  .range-badge code { font-family: var(--mono); font-size: 11px; flex: 1; }
+  .range-badge button { background: none; border: none; color: var(--accent); cursor: pointer; font-size: 14px; }
+
+  nav { display: flex; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; color: var(--text-secondary); font-size: 10px; font-weight: 500; }
+  nav button.active { color: var(--accent); border-bottom-color: var(--accent); }
+  nav button .icon { font-size: 15px; }
+  nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  main { flex: 1; overflow-y: auto; }
+  .panel { display: none; flex-direction: column; }
+  .panel.active { display: flex; }
+  .section { padding: 14px; border-bottom: 1px solid var(--border); }
+  .section.center { align-items: center; text-align: center; display: flex; flex-direction: column; gap: 10px; padding: 32px 14px; }
+  .section h2 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .section .desc { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+  .sub { font-size: 12px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 8px; }
+
+  label.field { display: block; font-size: 12px; font-weight: 500; color: var(--text-secondary); margin-bottom: 5px; }
+  .hint { font-size: 11px; color: var(--text-muted); margin-top: 4px; line-height: 1.4; }
+  input[type=text], input[type=password], textarea, select {
+    width: 100%; padding: 7px 10px; font-family: inherit; font-size: 12px; color: var(--text);
+    background: var(--surface); border: 1px solid var(--border); border-radius: 4px; outline: none;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(26,86,219,.15); }
+  textarea { resize: vertical; min-height: 60px; line-height: 1.5; }
+
+  .checkbox-row, .radio-row { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-top: 8px; cursor: pointer; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 14px; font-size: 12px; font-weight: 500; border-radius: 4px; border: 1px solid transparent; cursor: pointer; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+  .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border); }
+  .btn-secondary:hover:not(:disabled) { background: var(--surface-alt); }
+  .btn-accent { background: linear-gradient(135deg,#1A56DB,#7C3AED); color: #fff; border: none; }
+  .full { width: 100%; margin-top: 10px; }
+  .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+
+  .chip-group { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .chip { padding: 4px 10px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: 20px; font-size: 11px; color: var(--text-secondary); cursor: pointer; }
+  .chip:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+  .result-box { background: var(--accent-soft); border: 1px solid rgba(26,86,219,.2); border-radius: var(--radius); margin: 0 14px 14px; padding: 12px; }
+  .result-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 12px; font-weight: 600; }
+  .badge { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 20px; }
+  .badge-rule { background: #FEF3C7; color: #92400E; }
+  .formula-box { display: flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; margin-bottom: 8px; }
+  .formula-box code { font-family: var(--mono); font-size: 13px; color: var(--accent); flex: 1; overflow-x: auto; white-space: nowrap; }
+  .formula-box button { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 14px; }
+
+  .preset-grid { display: flex; flex-direction: column; gap: 8px; }
+  .preset-card { display: flex; gap: 10px; padding: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+  .preset-card:hover { border-color: var(--accent); }
+  .preset-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(26,86,219,.15); }
+  .swatch { width: 34px; height: 34px; border-radius: 4px; flex-shrink: 0; border: 1px solid var(--border); }
+  .preset-card strong { display: block; font-size: 12px; margin-bottom: 2px; }
+  .preset-card p { font-size: 11px; color: var(--text-muted); line-height: 1.4; }
+
+  .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 8px; }
+  .chart-card-head { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+  .chart-card-head input { margin-top: 2px; }
+  .chart-card .icon { font-size: 18px; }
+  .chart-card strong { display: block; font-size: 12px; }
+  .type-badge { display: inline-block; font-size: 10px; color: var(--accent); background: var(--accent-soft); padding: 1px 6px; border-radius: 20px; margin-top: 2px; }
+  .rationale { font-size: 11px; color: var(--text-muted); margin-top: 6px; line-height: 1.4; }
+
+  .toast { position: fixed; bottom: 12px; left: 12px; right: 12px; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--radius); font-size: 12px; font-weight: 500; box-shadow: 0 4px 12px rgba(0,0,0,.15); z-index: 1000; }
+  .toast.success { background: var(--success-bg); color: var(--success); }
+  .toast.error { background: var(--error-bg); color: var(--error); }
+  .toast.info { background: var(--accent-soft); color: var(--accent); }
+  .toast span.msg { flex: 1; }
+  .toast button { background: none; border: none; color: inherit; cursor: pointer; font-size: 11px; opacity: .7; }
+
+  .callout { padding: 8px 10px; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 4px; font-size: 11px; color: #92400E; margin-top: 10px; line-height: 1.5; }
+  .api-row { display: flex; gap: 6px; }
+  .api-row input { flex: 1; }
+  .show-btn { padding: 6px 10px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: 4px; font-size: 11px; cursor: pointer; }
+
+  @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="logo">✦</span>
+    <h1>DashboardAI</h1>
+    <span class="spinner" id="spinner"></span>
+  </header>
+
+  <div class="range-badge" id="rangeBadge">
+    <span>▤</span>
+    <code id="rangeAddr"></code>
+    <button onclick="refreshRange()" aria-label="Refresh range" title="Re-detect selection">↺</button>
+  </div>
+
+  <nav role="tablist">
+    <button class="tab-btn active" data-tab="dashboard" role="tab" aria-selected="true"><span class="icon">📊</span>Dashboard</button>
+    <button class="tab-btn" data-tab="formula" role="tab" aria-selected="false"><span class="icon">ƒ</span>Formula</button>
+    <button class="tab-btn" data-tab="format" role="tab" aria-selected="false"><span class="icon">🎨</span>Format</button>
+    <button class="tab-btn" data-tab="ai" role="tab" aria-selected="false"><span class="icon">✨</span>AI</button>
+    <button class="tab-btn" data-tab="settings" role="tab" aria-selected="false"><span class="icon">⚙</span>Settings</button>
+  </nav>
+
+  <main>
+    <!-- ════════════ DASHBOARD PANEL ════════════ -->
+    <div class="panel active" id="panel-dashboard" role="tabpanel">
+      <div class="section">
+        <h2>Build Dashboard</h2>
+        <p class="desc">Select a data range with headers, then click Analyze.</p>
+      </div>
+      <div class="section">
+        <label class="field" for="sheetName">Dashboard sheet name</label>
+        <input type="text" id="sheetName" value="Dashboard" maxlength="30" />
+        <label class="checkbox-row"><input type="checkbox" id="includeNarrative" checked /> Include narrative summary</label>
+        <button class="btn btn-primary full" onclick="analyzeDashboard()">Analyze Range</button>
+        <div class="callout" id="dashHint" style="display:none">⚡ Select a data range in Excel first, then click Analyze.</div>
+      </div>
+      <div class="section" id="dashPreview" style="display:none">
+        <p class="sub">Preview</p>
+        <blockquote id="dashNarrative" style="background:var(--surface-alt);border-left:3px solid var(--accent);padding:8px 10px;margin-bottom:10px;border-radius:0 4px 4px 0;font-size:12px;font-style:italic;color:var(--text-secondary);"></blockquote>
+        <div id="dashChartList"></div>
+        <div class="row">
+          <button class="btn btn-secondary" onclick="resetDashboard()">← Back</button>
+          <button class="btn btn-primary" onclick="buildDashboard()">Build Dashboard →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════ FORMULA PANEL ════════════ -->
+    <div class="panel" id="panel-formula" role="tabpanel">
+      <div class="section">
+        <h2>Formula Generator</h2>
+        <p class="desc">Describe what you want in plain English.</p>
+      </div>
+      <div class="section">
+        <label class="field">Quick starts</label>
+        <div class="chip-group" id="quickPrompts"></div>
+      </div>
+      <div class="section">
+        <label class="field" for="formulaPrompt">Describe your formula</label>
+        <textarea id="formulaPrompt" placeholder='e.g. "Sum revenue" or "Count unique customers"'></textarea>
+        <p class="hint">Press Ctrl+Enter to generate.</p>
+        <button class="btn btn-primary full" onclick="generateFormula()">Generate Formula →</button>
+      </div>
+      <div class="result-box" id="formulaResult" style="display:none">
+        <div class="result-head">
+          <span style="flex:1">Generated Formula</span>
+          <span class="badge badge-rule" id="confidenceBadge"></span>
+        </div>
+        <div class="formula-box">
+          <code id="formulaCode"></code>
+          <button onclick="copyFormula()" aria-label="Copy formula" title="Copy">⧉</button>
+        </div>
+        <p class="hint" id="formulaExplanation" style="margin-bottom:10px"></p>
+        <label class="field" for="targetRange">Apply to range</label>
+        <input type="text" id="targetRange" placeholder="e.g. C2:C100 (blank = current selection)" />
+        <div class="row">
+          <button class="btn btn-secondary" onclick="discardFormula()">Discard</button>
+          <button class="btn btn-primary" onclick="applyFormula()">Apply to Excel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════ FORMAT PANEL ════════════ -->
+    <div class="panel" id="panel-format" role="tabpanel">
+      <div class="section">
+        <h2>Formatting</h2>
+        <p class="desc">Apply professional styles to your data.</p>
+      </div>
+      <div class="section">
+        <label class="field" for="formatRange">Range (optional)</label>
+        <input type="text" id="formatRange" placeholder="Blank = current Excel selection" />
+      </div>
+      <div class="section">
+        <button class="btn btn-accent full" onclick="autoFormat()">✨ Auto-Format (Smart Detect)</button>
+      </div>
+      <div class="section">
+        <div class="preset-grid" id="presetGrid"></div>
+        <div class="row">
+          <button class="btn btn-secondary" onclick="clearFormat()">Clear</button>
+          <button class="btn btn-primary" onclick="applyPreset()">Apply Preset</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════ AI PANEL ════════════ -->
+    <div class="panel" id="panel-ai" role="tabpanel">
+      <div class="section">
+        <h2>AI Suggestions</h2>
+        <p class="desc" id="aiDesc">Smart chart recommendations for your data.</p>
+      </div>
+      <div class="section">
+        <button class="btn btn-accent full" onclick="analyzeAI()">✨ Analyze & Suggest Charts</button>
+        <div class="callout" id="aiHint" style="display:none">⚡ Select a data range in Excel first.</div>
+      </div>
+      <div class="section" id="aiResults" style="display:none">
+        <p class="sub">Recommended charts</p>
+        <div id="aiChartList"></div>
+        <div class="row">
+          <button class="btn btn-secondary" onclick="resetAI()">← Back</button>
+          <button class="btn btn-primary" onclick="createSelectedCharts()">Add Charts →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════ SETTINGS PANEL ════════════ -->
+    <div class="panel" id="panel-settings" role="tabpanel">
+      <div class="section">
+        <h2>Settings</h2>
+        <p class="desc">Configure an AI provider (optional). Everything works without one.</p>
+      </div>
+      <div class="section">
+        <label class="field" for="apiProvider">AI Provider</label>
+        <select id="apiProvider" onchange="toggleApiKeyField()">
+          <option value="none">None (Rule-based only)</option>
+          <option value="anthropic">Anthropic (Claude)</option>
+          <option value="openai">OpenAI (GPT-4o)</option>
+        </select>
+      </div>
+      <div class="section" id="apiKeySection" style="display:none">
+        <label class="field" for="apiKey">API Key</label>
+        <div class="api-row">
+          <input type="password" id="apiKey" placeholder="sk-..." autocomplete="off" />
+          <button class="show-btn" onclick="toggleShowKey()">Show</button>
+        </div>
+        <p class="hint" style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:4px;padding:6px 8px;color:#92400E;margin-top:6px;">
+          🔒 Stored in this browser's localStorage only. Never sent anywhere except the AI provider you choose.
+        </p>
+      </div>
+      <div class="section">
+        <label class="checkbox-row"><input type="checkbox" id="sendRawData" /> Send raw cell values to AI (off = only column names/types sent)</label>
+      </div>
+      <div class="section">
+        <button class="btn btn-primary full" onclick="saveSettings()">Save Settings</button>
+      </div>
+      <div class="section">
+        <p class="hint">DashboardAI — single-file edition. No build tools required.</p>
+      </div>
+    </div>
+  </main>
+
+  <div id="toastContainer"></div>
+</div>
+
+<script>
+"use strict";
+
+// ============================================================
+// STATE
+// ============================================================
+const state = {
+  settings: { apiProvider: "none", apiKey: "", sendRawData: false },
+  selectedRange: null,
+  dataProfile: null,
+  dashLayout: null,
+  formulaResult: null,
+  aiRecommendation: null,
+  selectedChartIndices: new Set(),
+};
+
+const QUICK_PROMPTS = ["Sum all values","Average by category","Count unique items","Year over year growth","Running total","Rank values","Percentage of total","Moving average"];
+
+const PRESETS = [
+  { id: "financial", label: "Financial", desc: "Dark blue header, alternating rows.", swatch: "linear-gradient(135deg,#1F3864 50%,#EBF3FB 50%)" },
+  { id: "heatmap", label: "Heatmap", desc: "Green→White→Red color scale.", swatch: "linear-gradient(90deg,#00B050,#FFFFFF,#FF4444)" },
+  { id: "traffic-light", label: "Traffic Light", desc: "🟢🟡🔴 icon set by percentile.", swatch: "linear-gradient(135deg,#00B050 33%,#FFC000 33% 66%,#FF4444 66%)" },
+  { id: "data-bars", label: "Data Bars", desc: "In-cell bar overlay.", swatch: "linear-gradient(90deg,#4472C4 60%,#E9EFF8 60%)" },
+  { id: "clean-table", label: "Clean Table", desc: "Minimal, bold header, borders.", swatch: "repeating-linear-gradient(0deg,#000 0 2px,transparent 2px 8px)" },
+];
+let selectedPreset = "financial";
+
+// ============================================================
+// OFFICE INIT
+// ============================================================
+Office.onReady((info) => {
+  if (info.host !== Office.HostType.Excel) {
+    document.getElementById("app").innerHTML =
+      "<p style='padding:16px;color:#C0392B'>DashboardAI requires Microsoft Excel.</p>";
+    return;
+  }
+  loadSettings();
+  renderQuickPrompts();
+  renderPresets();
+  setupTabs();
+  setupKeyboardShortcuts();
+});
+
+// ============================================================
+// TABS
+// ============================================================
+function setupTabs() {
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => { b.classList.remove("active"); b.setAttribute("aria-selected","false"); });
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      btn.setAttribute("aria-selected", "true");
+      document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+    });
+  });
+}
+
+function setupKeyboardShortcuts() {
+  document.getElementById("formulaPrompt").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); generateFormula(); }
+  });
+}
+
+// ============================================================
+// TOAST / NOTIFICATION
+// ============================================================
+function showToast(message, type) {
+  type = type || "info";
+  const icons = { success: "✓", error: "✕", info: "ℹ" };
+  const el = document.createElement("div");
+  el.className = "toast " + type;
+  el.setAttribute("role", "alert");
+  el.innerHTML = '<span>' + icons[type] + '</span><span class="msg"></span><button aria-label="Dismiss">✕</button>';
+  el.querySelector(".msg").textContent = message;
+  el.querySelector("button").onclick = () => el.remove();
+  document.getElementById("toastContainer").appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+function showError(msg) { showToast(msg, "error"); }
+
+function setLoading(on) {
+  document.getElementById("spinner").classList.toggle("active", on);
+}
+
+// ============================================================
+// SETTINGS (localStorage — single file, no Office roaming needed)
+// ============================================================
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem("dashboardai-settings");
+    if (raw) state.settings = Object.assign(state.settings, JSON.parse(raw));
+  } catch (e) { /* ignore */ }
+  document.getElementById("apiProvider").value = state.settings.apiProvider;
+  document.getElementById("apiKey").value = state.settings.apiKey || "";
+  document.getElementById("sendRawData").checked = !!state.settings.sendRawData;
+  toggleApiKeyField();
+}
+
+function saveSettings() {
+  state.settings.apiProvider = document.getElementById("apiProvider").value;
+  state.settings.apiKey = document.getElementById("apiKey").value.trim();
+  state.settings.sendRawData = document.getElementById("sendRawData").checked;
+
+  if (state.settings.apiProvider !== "none" && !state.settings.apiKey) {
+    showError("Enter an API key or set provider to None.");
+    return;
+  }
+  localStorage.setItem("dashboardai-settings", JSON.stringify(state.settings));
+  showToast("Settings saved.", "success");
+}
+
+function toggleApiKeyField() {
+  const provider = document.getElementById("apiProvider").value;
+  document.getElementById("apiKeySection").style.display = provider === "none" ? "none" : "block";
+}
+
+function toggleShowKey() {
+  const input = document.getElementById("apiKey");
+  const btn = event.target;
+  if (input.type === "password") { input.type = "text"; btn.textContent = "Hide"; }
+  else { input.type = "password"; btn.textContent = "Show"; }
+}
+
+function hasApiKey() {
+  return state.settings.apiProvider !== "none" && !!state.settings.apiKey;
+}
+
+// ============================================================
+// EXCEL SERVICE — Office.js wrappers
+// ============================================================
+async function getSelectedRangeAddress() {
+  return Excel.run(async (ctx) => {
+    const range = ctx.workbook.getSelectedRange();
+    range.load("address");
+    await ctx.sync();
+    return range.address;
+  });
+}
+
+async function profileRange(rangeAddress) {
+  return Excel.run(async (ctx) => {
+    const sheet = ctx.workbook.worksheets.getActiveWorksheet();
+    const range = sheet.getRange(rangeAddress);
+    range.load(["values", "rowCount", "columnCount"]);
+    await ctx.sync();
+
+    const values = range.values;
+    if (!values || values.length < 2) {
+      throw new Error("Selected range is empty or has no data rows.");
+    }
+
+    const headers = values[0].map(String);
+    const dataRows = values.slice(1);
+    const columns = headers.map((name, i) => {
+      const colValues = dataRows.map(r => r[i]);
+      const type = inferColumnType(colValues);
+      return { name: name, index: i, type: type, sampleValues: colValues.slice(0,5).map(String) };
+    });
+
+    const isTimeSeries = columns.some(c => c.type === "date");
+    const hasCategorical = columns.some(c => c.type === "text");
+    const hasNumeric = columns.some(c => c.type === "numeric" || c.type === "currency");
+
+    return {
+      rangeAddress: rangeAddress, rowCount: range.rowCount, columnCount: range.columnCount,
+      columns: columns, isTimeSeries: isTimeSeries, hasCategoricalColumn: hasCategorical, hasNumericColumn: hasNumeric,
+    };
+  });
+}
+
+function inferColumnType(values) {
+  const nonEmpty = values.filter(v => v !== null && v !== "");
+  if (nonEmpty.length === 0) return "text";
+  const numericCount = nonEmpty.filter(v => typeof v === "number").length;
+  const likelyDateCount = nonEmpty.filter(v => typeof v === "number" && v > 30000 && v < 50000).length;
+  if (likelyDateCount > nonEmpty.length * 0.7) return "date";
+  if (numericCount > nonEmpty.length * 0.8) {
+    const nums = nonEmpty.filter(v => typeof v === "number").map(Number);
+    if (nums.every(n => n >= 0 && n <= 1) && nums.length > 2) return "percentage";
+    if (nums.some(n => n > 100 && n % 1 !== 0)) return "currency";
+    return "numeric";
+  }
+  return "text";
+}
+
+async function createChart(config) {
+  const typeMap = {
+    ColumnClustered: Excel.ChartType.columnClustered, BarClustered: Excel.ChartType.barClustered,
+    Line: Excel.ChartType.line, Pie: Excel.ChartType.pie, Doughnut: Excel.ChartType.doughnut,
+    Scatter: Excel.ChartType.xyscatter, Area: Excel.ChartType.area,
+  };
+  return Excel.run(async (ctx) => {
+    const sheet = ctx.workbook.worksheets.getActiveWorksheet();
+    const dataRange = sheet.getRange(config.dataRange);
+    const chart = sheet.charts.add(typeMap[config.type] || Excel.ChartType.columnClustered, dataRange, Excel.ChartSeriesBy.auto);
+    chart.title.text = config.title;
+    chart.title.visible = true;
+    chart.legend.visible = !!config.hasLegend;
+    chart.width = 480;
+    chart.height = 280;
+    if (config.position) {
+      const cell = sheet.getCell(config.position.row, config.position.col);
+      cell.load("left,top");
+      await ctx.sync();
+      chart.left = cell.left;
+      chart.top = cell.top;
+    }
+    chart.load("name");
+    await ctx.sync();
+    return chart.name;
+  });
+}
+
+async function scaffoldDashboard(layout, sourceSheetName) {
+  return Excel.run(async (ctx) => {
+    let dashSheet;
+    try {
+      dashSheet = ctx.workbook.worksheets.getItem(layout.sheetName);
+      dashSheet.getUsedRange().clear();
+    } catch (e) {
+      dashSheet = ctx.workbook.worksheets.add(layout.sheetName);
+    }
+    dashSheet.activate();
+    await ctx.sync();
+
+    const titleCell = dashSheet.getRange("B2");
+    titleCell.values = [[layout.title]];
+    titleCell.format.font.bold = true;
+    titleCell.format.font.size = 18;
+    titleCell.format.font.color = "#1F3864";
+
+    if (layout.narrative) {
+      const narCell = dashSheet.getRange("B3");
+      narCell.values = [[layout.narrative]];
+      narCell.format.font.italic = true;
+      narCell.format.font.color = "#595959";
+    }
+
+    if (layout.kpiBoxes) {
+      for (const kpi of layout.kpiBoxes) {
+        const kpiCell = dashSheet.getCell(kpi.position.row, kpi.position.col);
+        kpiCell.formulas = [["=" + kpi.formula]];
+        kpiCell.format.font.bold = true;
+        kpiCell.format.font.size = 14;
+        const labelCell = dashSheet.getCell(kpi.position.row - 1, kpi.position.col);
+        labelCell.values = [[kpi.label]];
+        labelCell.format.font.size = 10;
+        labelCell.format.font.color = "#595959";
+      }
+    }
+    await ctx.sync();
+
+    const typeMap = {
+      ColumnClustered: Excel.ChartType.columnClustered, BarClustered: Excel.ChartType.barClustered,
+      Line: Excel.ChartType.line, Pie: Excel.ChartType.pie, Doughnut: Excel.ChartType.doughnut,
+      Scatter: Excel.ChartType.xyscatter,
+    };
+
+    for (const chartConfig of layout.charts) {
+      const qualifiedRange = "'" + sourceSheetName + "'!" + chartConfig.dataRange.replace(/.*!/, "");
+      const dataRange = ctx.workbook.worksheets.getItem(sourceSheetName).getRange(chartConfig.dataRange.replace(/.*!/, ""));
+      const chart = dashSheet.charts.add(typeMap[chartConfig.type] || Excel.ChartType.columnClustered, dataRange, Excel.ChartSeriesBy.auto);
+      chart.title.text = chartConfig.title;
+      chart.title.visible = true;
+      chart.legend.visible = !!chartConfig.hasLegend;
+      if (chartConfig.position) {
+        const cell = dashSheet.getCell(chartConfig.position.row, chartConfig.position.col);
+        cell.load("left,top");
+        await ctx.sync();
+        chart.left = cell.left;
+        chart.top = cell.top;
+      }
+      chart.width = 480;
+      chart.height = 280;
+    }
+    await ctx.sync();
+  });
+}
+
+async function applyFormulaToRange(rangeAddress, formula) {
+  return Excel.run(async (ctx) => {
+    const sheet = ctx.workbook.worksheets.getActiveWorksheet();
+    const range = sheet.getRange(rangeAddress);
+    range.load(["rowCount", "columnCount"]);
+    await ctx.sync();
+    if (range.rowCount === 1 && range.columnCount === 1) {
+      range.formulas = [[formula]];
+    } else {
+      const grid = [];
+      for (let r = 0; r < range.rowCount; r++) grid.push(new Array(range.columnCount).fill(formula));
+      range.formulas = grid;
+    }
+    await ctx.sync();
+  });
+}
+
+async function clearConditionalFormatting(rangeAddress) {
+  return Excel.run(async (ctx) => {
+    const sheet = ctx.workbook.worksheets.getActiveWorksheet();
+    sheet.getRange(rangeAddress).conditionalFormats.clearAll();
+    await ctx.sync();
+  });
+}
+
+async function applyFinancialPreset(rangeAddress) {
+  return Excel.run(async (ctx) => {
+    const sheet = ctx.workbook.worksheets.getActiveWorksheet();
+    const range = sheet.getRange(rangeAddress);
+    range.load(["rowCount"]);
+    await ctx.sync();
+    const headerRow = range.getRow(0);
+    headerRow.format.fill.color = "#1F3864";
+    headerRow.format.font.color = "#FFFFFF";
+    headerRow.format.font.bold = true;
+    for (let i = 1; i < range.rowCount; i += 2) {
+      range.getRow(i).format.fill.color = "#EBF3FB";
+    }
+    range.format.font.name = "Calibri";
+    range.format.font.size = 10;
+    await ctx.sync();
+  });
+}
+
+async function applyColorScale(rangeAddress) {
+  return Excel.run(async (ctx) => {
+    const sheet = ctx.workbook.worksheets.getActiveWorksheet();
+    const range = sheet.getRange(rangeAddress);
+    const cf = range.conditionalFormats.add(Excel.ConditionalFormatType.colorScale);
+    cf.colorScale.criteria = {
+      minimum: { formula: null, type: Excel.ConditionalFormatColorCriterionType.lowestValue, color: "#FF4444" },
+      midpoint: { formula: "50", type: Excel.ConditionalFormatColorCriterionType.percentile, color: "#FFFFFF" },
+      maximum: { formula: null, type: Excel.ConditionalFormatColorCriterionType.highestValue, color: "#00B050" },
+    };
+    await ctx.sync();
+  });
+}
+
+async function applyDataBars(rangeAddress) {
+  return Excel.run(async (ctx) => {
+    const sheet = ctx.workbook.worksheets.getActiveWorksheet();
+    const range = sheet.getRange(rangeAddress);
+    const cf = range.conditionalFormats.add(Excel.ConditionalFormatType.dataBar);
+    cf.dataBar.barDirection = Excel.ConditionalDataBarDirection.context;
+    cf.dataBar.positiveFormat.fillColor = "#4472C4";
+    await ctx.sync();
+  });
+}
+
+async function applyTrafficLights(rangeAddress) {
+  return Excel.run(async (ctx) => {
+    const sheet = ctx.workbook.worksheets.getActiveWorksheet();
+    const range = sheet.getRange(rangeAddress);
+    const cf = range.conditionalFormats.add(Excel.ConditionalFormatType.iconSet);
+    cf.iconSet.style = Excel.IconSet.threeTrafficLights1;
+    cf.iconSet.criteria = [
+      { formula: "0", operator: Excel.ConditionalIconCriterionOperator.greaterThanOrEqual, type: Excel.ConditionalFormatIconRuleType.percent },
+      { formula: "33", operator: Excel.ConditionalIconCriterionOperator.greaterThanOrEqual, type: Excel.ConditionalFormatIconRuleType.percent },
+      { formula: "67", operator: Excel.ConditionalIconCriterionOperator.greaterThanOrEqual, type: Excel.ConditionalFormatIconRuleType.percent },
+    ];
+    await ctx.sync();
+  });
+}
+
+async function convertToTable(rangeAddress, tableName) {
+  return Excel.run(async (ctx) => {
+    const sheet = ctx.workbook.worksheets.getActiveWorksheet();
+    const range = sheet.getRange(rangeAddress);
+    const table = sheet.tables.add(range, true);
+    table.name = tableName.replace(/\s+/g, "_");
+    table.style = "TableStyleLight1";
+    await ctx.sync();
+  });
+}
+
+// ============================================================
+// RULE ENGINE — offline fallback (always available)
+// ============================================================
+const ruleEngine = {
+  recommendCharts(profile) {
+    const charts = [];
+    const numericCols = profile.columns.filter(c => c.type === "numeric" || c.type === "currency" || c.type === "percentage");
+    const textCols = profile.columns.filter(c => c.type === "text");
+    const dateCols = profile.columns.filter(c => c.type === "date");
+    const rangeBase = profile.rangeAddress;
+
+    if (profile.isTimeSeries && numericCols.length > 0) {
+      charts.push({ type: "Line", title: numericCols[0].name + " Over Time", dataRange: rangeBase,
+        hasLegend: numericCols.length > 1, rationale: "Time series data is clearest as a line chart.",
+        position: { row: 6, col: 1 } });
+    }
+    if (textCols.length > 0 && numericCols.length > 0) {
+      const type = profile.rowCount > 8 ? "BarClustered" : "ColumnClustered";
+      charts.push({ type: type, title: numericCols[0].name + " by " + textCols[0].name, dataRange: rangeBase,
+        hasLegend: false, rationale: "Comparison across categories suits a bar chart.",
+        position: { row: 6, col: 8 } });
+    }
+    const pctCols = profile.columns.filter(c => c.type === "percentage");
+    if (pctCols.length > 0 && textCols.length > 0 && profile.rowCount <= 8) {
+      charts.push({ type: "Doughnut", title: pctCols[0].name + " Distribution", dataRange: rangeBase,
+        hasLegend: true, rationale: "Proportional data is most readable as a doughnut chart.",
+        position: { row: 22, col: 1 } });
+    }
+    if (numericCols.length >= 2 && textCols.length === 0 && !profile.isTimeSeries) {
+      charts.push({ type: "Scatter", title: numericCols[0].name + " vs " + numericCols[1].name, dataRange: rangeBase,
+        hasLegend: false, rationale: "Scatter plot reveals correlation between numeric variables.",
+        position: { row: 6, col: 1 } });
+    }
+    if (charts.length === 0) {
+      charts.push({ type: "ColumnClustered", title: "Data Overview", dataRange: rangeBase,
+        hasLegend: true, rationale: "Default column chart for general overview.", position: { row: 6, col: 1 } });
+    }
+    return {
+      charts: charts.slice(0, 3),
+      layoutSuggestion: "Place KPI boxes in row 4, charts below in a 2-column grid.",
+      narrative: this.fallbackNarrative(profile),
+      source: "rule-engine",
+    };
+  },
+
+  matchFormula(prompt) {
+    const lower = prompt.toLowerCase().trim();
+    const rules = [
+      { p: ["sum","total","add up"], f: "=SUM(A2:A100)", e: "Sums all values in the range." },
+      { p: ["average","mean","avg"], f: "=AVERAGE(A2:A100)", e: "Calculates the arithmetic mean." },
+      { p: ["count unique","distinct"], f: "=SUMPRODUCT(1/COUNTIF(A2:A100,A2:A100))", e: "Counts distinct values." },
+      { p: ["count","how many","number of"], f: "=COUNTA(A2:A100)", e: "Counts non-empty cells." },
+      { p: ["max","maximum","highest","largest"], f: "=MAX(A2:A100)", e: "Returns the largest value." },
+      { p: ["min","minimum","lowest","smallest"], f: "=MIN(A2:A100)", e: "Returns the smallest value." },
+      { p: ["percentage","percent","% of"], f: "=A2/SUM($A$2:$A$100)", e: "Calculates value as % of total." },
+      { p: ["year over year","yoy","growth"], f: "=(B2-B1)/B1", e: "Period-over-period % change." },
+      { p: ["rank"], f: "=RANK(A2,$A$2:$A$100,0)", e: "Ranks a value (1 = largest)." },
+      { p: ["if","conditional"], f: '=IF(A2>0,"Positive","Non-positive")', e: "Returns text based on a condition." },
+      { p: ["vlookup","look up","find value"], f: "=VLOOKUP(A2,Sheet2!$A:$B,2,0)", e: "Looks up a value in another table." },
+      { p: ["cumulative","running total","running sum"], f: "=SUM($A$2:A2)", e: "Running total — drag down to extend." },
+      { p: ["moving average","rolling average"], f: "=AVERAGE(A2:A8)", e: "7-period moving average." },
+      { p: ["standard deviation","std dev","stdev"], f: "=STDEV(A2:A100)", e: "Sample standard deviation." },
+      { p: ["median"], f: "=MEDIAN(A2:A100)", e: "Middle value of the range." },
+    ];
+    for (const r of rules) {
+      if (r.p.some(p => lower.includes(p))) {
+        return { formula: r.f, explanation: r.e, confidence: "medium", source: "rule-engine" };
+      }
+    }
+    return { formula: "=SUM(A2:A100)", explanation: "No exact match. Default SUM shown — adjust the range.", confidence: "low", source: "rule-engine" };
+  },
+
+  fallbackNarrative(profile) {
+    const numericCols = profile.columns.filter(c => c.type === "numeric" || c.type === "currency");
+    const textCols = profile.columns.filter(c => c.type === "text");
+    const parts = [];
+    parts.push("This dataset contains " + (profile.rowCount - 1) + " records across " + profile.columnCount + " columns.");
+    if (numericCols.length > 0) parts.push("Key metrics: " + numericCols.map(c => c.name).join(", ") + ".");
+    if (textCols.length > 0) parts.push("Segmented by: " + textCols.map(c => c.name).join(", ") + ".");
+    return parts.join(" ");
+  }
+};
+
+// ============================================================
+// AI SERVICE — calls Anthropic/OpenAI directly, with fallback
+// ============================================================
+async function callAnthropic(prompt) {
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": state.settings.apiKey,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true",
+    },
+    body: JSON.stringify({ model: "claude-sonnet-4-6", max_tokens: 1024, messages: [{ role: "user", content: prompt }] }),
+  });
+  if (!response.ok) throw new Error("AI API error: " + response.statusText);
+  const data = await response.json();
+  return data.content && data.content[0] ? data.content[0].text : "";
+}
+
+async function callOpenAI(prompt) {
+  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + state.settings.apiKey },
+    body: JSON.stringify({ model: "gpt-4o", max_tokens: 1024, messages: [{ role: "user", content: prompt }], response_format: { type: "json_object" } }),
+  });
+  if (!response.ok) throw new Error("OpenAI API error: " + response.statusText);
+  const data = await response.json();
+  return data.choices && data.choices[0] ? data.choices[0].message.content : "";
+}
+
+function sanitizeJson(raw) {
+  return raw.replace(/```json\s*/gi, "").replace(/```\s*/g, "").trim();
+}
+
+async function aiGetChartRecommendations(profile) {
+  if (!hasApiKey()) return ruleEngine.recommendCharts(profile);
+  const cols = profile.columns.map(c => {
+    const sample = state.settings.sendRawData ? " | sample: [" + c.sampleValues.slice(0,3).join(", ") + "]" : "";
+    return '  - "' + c.name + '" (' + c.type + sample + ')';
+  }).join("\n");
+  const summary = "Range: " + profile.rangeAddress + "\nRows: " + profile.rowCount + " | Columns: " + profile.columnCount +
+    "\nTime series: " + profile.isTimeSeries + "\nColumns:\n" + cols;
+
+  const prompt = "You are an expert data visualization consultant.\n\nGiven this Excel data profile, recommend the top 3 most effective charts:\n\n" +
+    summary + "\n\nRespond ONLY with valid JSON:\n{\"charts\":[{\"type\":\"ColumnClustered\",\"title\":\"...\",\"dataRange\":\"" + profile.rangeAddress +
+    "\",\"hasLegend\":true,\"rationale\":\"...\",\"position\":{\"row\":6,\"col\":1}}],\"layoutSuggestion\":\"...\",\"narrative\":\"...\"}\n\n" +
+    "Chart types: ColumnClustered, BarClustered, Line, Pie, Doughnut, Scatter, Area. Limit to 3 charts. No markdown, JSON only.";
+
+  try {
+    const raw = state.settings.apiProvider === "anthropic" ? await callAnthropic(prompt) : await callOpenAI(prompt);
+    const parsed = JSON.parse(sanitizeJson(raw));
+    parsed.source = "ai";
+    parsed.model = state.settings.apiProvider;
+    return parsed;
+  } catch (e) {
+    console.warn("AI failed, using rule engine:", e);
+    return ruleEngine.recommendCharts(profile);
+  }
+}
+
+async function aiGenerateFormula(promptText, profile) {
+  if (!hasApiKey()) return ruleEngine.matchFormula(promptText);
+  const headers = profile ? profile.columns.map(c => c.name).join(", ") : "";
+  const prompt = 'You are an Excel formula expert.\n\nUser request: "' + promptText + '"\n' +
+    (headers ? "Column headers: " + headers + "\n" : "") +
+    '\nRespond ONLY with JSON: {"formula":"=...","explanation":"...","confidence":"high"}\nFormula must start with "=". No markdown, JSON only.';
+  try {
+    const raw = state.settings.apiProvider === "anthropic" ? await callAnthropic(prompt) : await callOpenAI(prompt);
+    const parsed = JSON.parse(sanitizeJson(raw));
+    parsed.source = "ai";
+    return parsed;
+  } catch (e) {
+    console.warn("AI failed, using rule engine:", e);
+    return ruleEngine.matchFormula(promptText);
+  }
+}
+
+// ============================================================
+// RANGE REFRESH
+// ============================================================
+async function refreshRange() {
+  try {
+    const addr = await getSelectedRangeAddress();
+    const profile = await profileRange(addr);
+    state.selectedRange = addr;
+    state.dataProfile = profile;
+    document.getElementById("rangeAddr").textContent = addr;
+    document.getElementById("rangeBadge").classList.add("show");
+    document.getElementById("dashHint").style.display = "none";
+    document.getElementById("aiHint").style.display = "none";
+    return profile;
+  } catch (e) {
+    showError(e.message);
+    return null;
+  }
+}
+
+// ============================================================
+// DASHBOARD PANEL LOGIC
+// ============================================================
+function buildKpiBoxes(profile) {
+  const numericCols = profile.columns.filter(c => c.type === "numeric" || c.type === "currency");
+  const sheetName = profile.rangeAddress.split("!")[0] || "Sheet1";
+  return numericCols.slice(0, 3).map((col, i) => {
+    const colLetter = colIndexToLetter(col.index);
+    return {
+      label: "Total " + col.name,
+      formula: "SUM('" + sheetName.replace(/'/g,"") + "'!" + colLetter + "2:" + colLetter + profile.rowCount + ")",
+      position: { row: 4, col: 1 + i * 3 },
+    };
+  });
+}
+
+function colIndexToLetter(index) {
+  let letter = "", n = index + 1;
+  while (n > 0) { const rem = (n - 1) % 26; letter = String.fromCharCode(65 + rem) + letter; n = Math.floor((n - 1) / 26); }
+  return letter;
+}
+
+async function analyzeDashboard() {
+  setLoading(true);
+  try {
+    const profile = await refreshRange();
+    if (!profile) { document.getElementById("dashHint").style.display = "block"; setLoading(false); return; }
+
+    const rec = await aiGetChartRecommendations(profile);
+    const includeNarrative = document.getElementById("includeNarrative").checked;
+    const sheetName = document.getElementById("sheetName").value || "Dashboard";
+
+    state.dashLayout = {
+      sheetName: sheetName,
+      charts: rec.charts,
+      title: "Dashboard — " + new Date().toLocaleDateString(),
+      narrative: includeNarrative ? rec.narrative : null,
+      kpiBoxes: buildKpiBoxes(profile),
+    };
+
+    renderDashboardPreview();
+    showToast("Found " + rec.charts.length + " chart suggestion(s) (" + rec.source + ").", "info");
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+function renderDashboardPreview() {
+  const layout = state.dashLayout;
+  document.getElementById("dashPreview").style.display = "block";
+  const narEl = document.getElementById("dashNarrative");
+  if (layout.narrative) { narEl.style.display = "block"; narEl.textContent = layout.narrative; }
+  else { narEl.style.display = "none"; }
+
+  const emoji = { ColumnClustered: "📊", BarClustered: "📉", Line: "📈", Pie: "🥧", Doughnut: "🍩", Scatter: "✦", Area: "📐" };
+  const listEl = document.getElementById("dashChartList");
+  listEl.innerHTML = layout.charts.map((c, i) =>
+    '<div class="chart-card"><div class="chart-card-head"><span class="icon">' + (emoji[c.type] || "📊") +
+    '</span><div style="flex:1"><strong>' + escapeHtml(c.title) + '</strong><span class="type-badge">' + c.type +
+    '</span></div></div>' + (c.rationale ? '<p class="rationale">' + escapeHtml(c.rationale) + '</p>' : '') + '</div>'
+  ).join("");
+}
+
+function resetDashboard() {
+  state.dashLayout = null;
+  document.getElementById("dashPreview").style.display = "none";
+}
+
+async function buildDashboard() {
+  if (!state.dashLayout || !state.selectedRange) return;
+  setLoading(true);
+  try {
+    const sourceSheet = state.selectedRange.includes("!") ? state.selectedRange.split("!")[0].replace(/'/g, "") : "Sheet1";
+    await scaffoldDashboard(state.dashLayout, sourceSheet);
+    showToast('Dashboard created on sheet "' + state.dashLayout.sheetName + '"! 🎉', "success");
+    resetDashboard();
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+// ============================================================
+// FORMULA PANEL LOGIC
+// ============================================================
+function renderQuickPrompts() {
+  const el = document.getElementById("quickPrompts");
+  el.innerHTML = QUICK_PROMPTS.map(p => '<button class="chip" type="button">' + escapeHtml(p) + '</button>').join("");
+  el.querySelectorAll(".chip").forEach((btn, i) => {
+    btn.onclick = () => { document.getElementById("formulaPrompt").value = QUICK_PROMPTS[i]; document.getElementById("formulaPrompt").focus(); };
+  });
+}
+
+async function generateFormula() {
+  const promptText = document.getElementById("formulaPrompt").value.trim();
+  if (!promptText) return;
+  setLoading(true);
+  try {
+    const profile = await refreshRange();
+    const result = await aiGenerateFormula(promptText, profile);
+    state.formulaResult = result;
+    document.getElementById("formulaCode").textContent = result.formula;
+    document.getElementById("formulaExplanation").textContent = result.explanation;
+    document.getElementById("confidenceBadge").textContent = result.source === "ai" ? "✨ AI · " + result.confidence : "⚡ Rule · " + result.confidence;
+    document.getElementById("formulaResult").style.display = "block";
+    showToast(result.source === "ai" ? "Formula generated by AI ✨" : "Formula matched from library", "info");
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+function copyFormula() {
+  if (!state.formulaResult) return;
+  navigator.clipboard.writeText(state.formulaResult.formula).then(() => showToast("Copied to clipboard!", "success"));
+}
+
+function discardFormula() {
+  state.formulaResult = null;
+  document.getElementById("formulaResult").style.display = "none";
+  document.getElementById("formulaPrompt").value = "";
+}
+
+async function applyFormula() {
+  if (!state.formulaResult) return;
+  const targetInput = document.getElementById("targetRange").value.trim();
+  const range = targetInput || state.selectedRange;
+  if (!range) { showError("Select a target range in Excel or enter one above."); return; }
+  setLoading(true);
+  try {
+    const cleanRange = range.includes("!") ? range.split("!")[1] : range;
+    await applyFormulaToRange(cleanRange, state.formulaResult.formula);
+    showToast("Formula applied to " + cleanRange + "! ✓", "success");
+    discardFormula();
+    document.getElementById("targetRange").value = "";
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+// ============================================================
+// FORMAT PANEL LOGIC
+// ============================================================
+function renderPresets() {
+  const el = document.getElementById("presetGrid");
+  el.innerHTML = PRESETS.map(p =>
+    '<div class="preset-card' + (p.id === selectedPreset ? " selected" : "") + '" data-id="' + p.id + '" tabindex="0" role="radio" aria-checked="' + (p.id === selectedPreset) + '">' +
+    '<div class="swatch" style="background:' + p.swatch + '"></div>' +
+    '<div><strong>' + p.label + '</strong><p>' + p.desc + '</p></div></div>'
+  ).join("");
+  el.querySelectorAll(".preset-card").forEach(card => {
+    card.onclick = () => selectPreset(card.dataset.id);
+    card.onkeydown = (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); selectPreset(card.dataset.id); } };
+  });
+}
+
+function selectPreset(id) {
+  selectedPreset = id;
+  renderPresets();
+}
+
+function getFormatTargetRange() {
+  const override = document.getElementById("formatRange").value.trim();
+  const r = override || state.selectedRange;
+  if (!r) { showError("Select a range in Excel or enter one above."); return null; }
+  return r.includes("!") ? r.split("!")[1] : r;
+}
+
+async function applyPreset() {
+  const range = getFormatTargetRange();
+  if (!range) return;
+  setLoading(true);
+  try {
+    await clearConditionalFormatting(range);
+    if (selectedPreset === "financial") await applyFinancialPreset(range);
+    else if (selectedPreset === "heatmap") await applyColorScale(range);
+    else if (selectedPreset === "traffic-light") await applyTrafficLights(range);
+    else if (selectedPreset === "data-bars") await applyDataBars(range);
+    else if (selectedPreset === "clean-table") await convertToTable(range, "CleanTable");
+    showToast(PRESETS.find(p => p.id === selectedPreset).label + " applied! ✓", "success");
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function clearFormat() {
+  const range = getFormatTargetRange();
+  if (!range) return;
+  setLoading(true);
+  try { await clearConditionalFormatting(range); showToast("Formatting cleared.", "info"); }
+  catch (e) { showError(e.message); }
+  finally { setLoading(false); }
+}
+
+async function autoFormat() {
+  setLoading(true);
+  try {
+    const profile = await refreshRange();
+    if (!profile) { setLoading(false); return; }
+    const range = getFormatTargetRange();
+    if (!range) { setLoading(false); return; }
+
+    let auto = "financial";
+    if (profile.columns.some(c => c.type === "percentage")) auto = "heatmap";
+    else if (profile.isTimeSeries) auto = "clean-table";
+    selectedPreset = auto;
+    renderPresets();
+
+    if (auto === "financial") await applyFinancialPreset(range);
+    else if (auto === "heatmap") await applyColorScale(range);
+    else await convertToTable(range, "AutoTable");
+
+    showToast('Auto-applied "' + auto + '" based on your data. ✓', "success");
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+// ============================================================
+// AI PANEL LOGIC
+// ============================================================
+async function analyzeAI() {
+  setLoading(true);
+  try {
+    const profile = await refreshRange();
+    if (!profile) { document.getElementById("aiHint").style.display = "block"; setLoading(false); return; }
+
+    const rec = await aiGetChartRecommendations(profile);
+    state.aiRecommendation = rec;
+    state.selectedChartIndices = new Set(rec.charts.map((_, i) => i));
+    renderAIResults();
+    showToast((rec.source === "ai" ? "✨ AI" : "⚡ Rule engine") + ": " + rec.charts.length + " chart(s) suggested", "info");
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+function renderAIResults() {
+  const rec = state.aiRecommendation;
+  document.getElementById("aiResults").style.display = "block";
+  const emoji = { ColumnClustered: "📊", BarClustered: "📉", Line: "📈", Pie: "🥧", Doughnut: "🍩", Scatter: "✦", Area: "📐" };
+  const listEl = document.getElementById("aiChartList");
+  listEl.innerHTML = rec.charts.map((c, i) =>
+    '<div class="chart-card"><label class="chart-card-head">' +
+    '<input type="checkbox" data-idx="' + i + '" ' + (state.selectedChartIndices.has(i) ? "checked" : "") + ' />' +
+    '<span class="icon">' + (emoji[c.type] || "📊") + '</span>' +
+    '<div style="flex:1"><strong>' + escapeHtml(c.title) + '</strong><span class="type-badge">' + c.type + '</span></div>' +
+    '</label>' + (c.rationale ? '<p class="rationale">' + escapeHtml(c.rationale) + '</p>' : '') + '</div>'
+  ).join("");
+  listEl.querySelectorAll("input[type=checkbox]").forEach(cb => {
+    cb.onchange = () => {
+      const idx = parseInt(cb.dataset.idx, 10);
+      if (cb.checked) state.selectedChartIndices.add(idx); else state.selectedChartIndices.delete(idx);
+    };
+  });
+}
+
+function resetAI() {
+  state.aiRecommendation = null;
+  document.getElementById("aiResults").style.display = "none";
+}
+
+async function createSelectedCharts() {
+  if (!state.aiRecommendation) return;
+  const toCreate = state.aiRecommendation.charts.filter((_, i) => state.selectedChartIndices.has(i));
+  if (toCreate.length === 0) { showError("Select at least one chart to create."); return; }
+  setLoading(true);
+  try {
+    for (const chart of toCreate) await createChart(chart);
+    showToast(toCreate.length + " chart(s) added to your sheet! 🎉", "success");
+    resetAI();
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+// ============================================================
+// UTILS
+// ============================================================
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+</script>
+</body>
+</html>
